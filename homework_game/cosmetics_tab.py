@@ -1,9 +1,7 @@
 """Cosmetics tab for homework_empire_tkinter.py.
 
-Currently has one item: a red bouncy ball you can buy once, then toggle on/off
-for free. The ball itself (its floating window, physics, and drag handling) is
-self-contained in the BouncyBall class; CosmeticsTab just owns the shop item
-(purchase/toggle) and tells a BouncyBall instance when to spawn or despawn.
+Players can buy header styles and a red bouncy ball. BouncyBall owns its
+floating window, physics, and drag handling.
 
 CosmeticsTab owns all of its own widgets and state. The main game just calls:
     cosmetics_tab.build(cosmetics_frame)   -- once, in build_ui()
@@ -15,7 +13,7 @@ CosmeticsTab owns all of its own widgets and state. The main game just calls:
 import time
 import tkinter as tk
 
-from theme import COLOR_BACK, COLOR_LOCKED, COLOR_OWNED, COLOR_PANEL, COLOR_TITLE, COLOR_UPGRADE
+from theme import COLOR_BACK, COLOR_BG, COLOR_LOCKED, COLOR_OWNED, COLOR_PANEL, COLOR_TITLE, COLOR_UPGRADE
 
 BALL_COST = 100
 BALL_SIZE = 28
@@ -142,14 +140,21 @@ class BouncyBall:
 
 
 class CosmeticsTab:
+    THEMES = {
+        "classic": ("Classic", 0, COLOR_TITLE, COLOR_BG),
+        "blueprint": ("Blueprint", 100, "#1e3a8a", "#dbeafe"),
+        "library": ("Library", 350, "#713f12", "#fef3c7"),
+    }
+
     def __init__(self, game):
         self.game = game   # HomeworkGame -- used for .root and .funds
         self.ball_purchased = False
         self.ball_enabled = False
         self.ball = BouncyBall(game.root)
+        self.owned_themes = {"classic"}
+        self.active_theme = "classic"
 
-    def build(self, parent): #Builds the (currently one-item) shop: a status line, a Buy button, and
-        #a toggle checkbox -- refresh() below decides which of the latter two is visible
+    def build(self, parent):
         tk.Button(
             parent, text="< Back to Homework", font=("Arial", 12), command=lambda: self.game.show_page("home"),
             bg=COLOR_BACK, fg="white", activebackground=COLOR_BACK, relief="flat", padx=8,
@@ -180,9 +185,27 @@ class CosmeticsTab:
             font=("Arial", 10, "bold"), bg=COLOR_PANEL, activebackground=COLOR_PANEL, selectcolor=COLOR_PANEL,
         )
 
+        themes_box = tk.LabelFrame(box, text="Header Styles", padx=10, pady=6, bg=COLOR_PANEL)
+        themes_box.pack(fill="x", pady=(12, 0))
+        self.theme_buttons = {}
+        for key, (label, price, fg, bg) in self.THEMES.items():
+            row = tk.Frame(themes_box, bg=COLOR_PANEL)
+            row.pack(fill="x", pady=2)
+            tk.Label(row, text=label, width=13, anchor="w", fg=fg, bg=bg, padx=8).pack(side="left")
+            button = tk.Button(row, width=12, command=lambda style=key: self.select_theme(style))
+            button.pack(side="right")
+            self.theme_buttons[key] = button
         self.refresh()
 
     def refresh(self): #Called at build time and every tick, so the Buy button tracks current funds
+        for key, button in self.theme_buttons.items():
+            price = self.THEMES[key][1]
+            if key == self.active_theme:
+                button.config(text="Equipped", state="disabled")
+            elif key in self.owned_themes:
+                button.config(text="Equip", state="normal")
+            else:
+                button.config(text=f"Buy (${price})", state="normal" if self.game.funds >= price else "disabled")
         if self.ball_purchased:
             self.buy_button.pack_forget()
             self.status_label.config(text="Purchased", fg=COLOR_OWNED)
@@ -211,19 +234,42 @@ class CosmeticsTab:
         else:
             self.ball.despawn()
 
+    def select_theme(self, key):
+        if key not in self.owned_themes:
+            price = self.THEMES[key][1]
+            if self.game.funds < price:
+                return
+            self.game.funds -= price
+            self.owned_themes.add(key)
+        self.active_theme = key
+        self.apply_theme()
+        self.refresh()
+
+    def apply_theme(self):
+        _, _, fg, bg = self.THEMES[self.active_theme]
+        self.game.title_label.config(fg=fg, bg=bg)
+
     # ---------------- persistence ----------------
     # The ball's live position/velocity never needs saving -- only whether it's been bought and
     # whether it's currently toggled on, since apply_loaded_state() just respawns it fresh below.
     def get_save_data(self):
-        return {"purchased": self.ball_purchased, "enabled": self.ball_enabled}
+        return {"purchased": self.ball_purchased, "enabled": self.ball_enabled,
+                "owned_themes": sorted(self.owned_themes), "active_theme": self.active_theme}
 
     def load_save_data(self, data): #data is whatever get_save_data() returned, or None on a fresh game
-        data = data or {}
-        self.ball_purchased = data.get("purchased", False)
-        self.ball_enabled = data.get("enabled", False)
+        data = data if isinstance(data, dict) else {}
+        self.ball_purchased = data.get("purchased") is True
+        self.ball_enabled = self.ball_purchased and data.get("enabled") is True
+        themes = data.get("owned_themes")
+        self.owned_themes = {"classic"}
+        if isinstance(themes, list):
+            self.owned_themes.update(key for key in self.THEMES if key in themes)
+        active = data.get("active_theme")
+        self.active_theme = active if isinstance(active, str) and active in self.owned_themes else "classic"
 
     def apply_loaded_state(self): #Called after load_save_data(), once the page widgets exist
         self.toggle_var.set(self.ball_enabled)
+        self.apply_theme()
         self.refresh()
         if self.ball_enabled and self.ball_purchased:
             self.ball.spawn()

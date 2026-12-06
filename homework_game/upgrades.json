@@ -9,7 +9,7 @@
     "pricier relative to the income it grants, without touching any individual upgrade.",
     "settings.tier_upgrades.output_multiplier: one multiplier per tier (Mk II, Mk III, ...),",
     "applied in order to EVERY producer automatically -- this is why raising a producer through",
-    "all 5 tiers compounds (here: 2 * 3 * 5 * 10 * 20 = 6000x its base output).",
+    "all 5 tiers compounds (here: 2 * 2 * 2.5 * 3 * 4 = 120x its base output).",
     "",
     "producers.<id>.produces.income_per_second: the base income (before any tier upgrades)",
     "earned every second once owned. Producers can only be owned once (see upgrade_tree.py);",
@@ -27,9 +27,9 @@
 
   "settings": {
     "producer_cost_growth": 1.15,
-    "tier_upgrade_payoff_seconds": 1500,
+    "tier_upgrade_payoff_seconds": 120,
     "tier_upgrades": {
-      "output_multiplier": [2, 3, 5, 10, 20],
+      "output_multiplier": [2, 2, 2.5, 3, 4],
       "suffixes": ["Mk II", "Mk III", "Mk IV", "Mk V", "Mk VI"]
     }
   },
@@ -39,48 +39,48 @@
       "name": "Flashcards",
       "description": "Quietly answer a question now and then.",
       "base_cost": 15,
-      "produces": {"income_per_second": 0.01}
+      "produces": {"income_per_second": 0.2}
     },
     "study_buddy": {
       "name": "Study Buddy",
       "description": "A classmate who splits the workload.",
-      "base_cost": 100,
-      "produces": {"income_per_second": 0.1},
+      "base_cost": 80,
+      "produces": {"income_per_second": 2},
       "requires": {"owned": {"flashcards": 1}}
     },
     "secondhand_laptop": {
       "name": "Secondhand Laptop",
       "description": "Slow, but it types faster than you.",
-      "base_cost": 1100,
-      "produces": {"income_per_second": 0.8},
+      "base_cost": 650,
+      "produces": {"income_per_second": 12},
       "requires": {"owned": {"study_buddy": 1}}
     },
     "hired_tutor": {
       "name": "Hired Tutor",
       "description": "Professional help. Clients only trust you with 10 reputation.",
-      "base_cost": 12000,
-      "produces": {"income_per_second": 4.7},
+      "base_cost": 4500,
+      "produces": {"income_per_second": 65},
       "requires": {"owned": {"secondhand_laptop": 1}, "stats": {"reputation": 10}}
     },
     "homework_website": {
       "name": "Homework Help Website",
       "description": "Students come to you now.",
-      "base_cost": 130000,
-      "produces": {"income_per_second": 26},
+      "base_cost": 35000,
+      "produces": {"income_per_second": 300},
       "requires": {"owned": {"hired_tutor": 1}}
     },
     "tutoring_center": {
       "name": "Tutoring Center",
       "description": "A whole building of tutors. Needs 25 reputation.",
-      "base_cost": 1400000,
-      "produces": {"income_per_second": 140},
+      "base_cost": 180000,
+      "produces": {"income_per_second": 1450},
       "requires": {"owned": {"homework_website": 1}, "stats": {"reputation": 25}}
     },
     "homework_ai": {
       "name": "Homework AI",
       "description": "Answers questions without anyone involved. Needs 50 reputation.",
-      "base_cost": 20000000,
-      "produces": {"income_per_second": 780},
+      "base_cost": 1000000,
+      "produces": {"income_per_second": 7000},
       "requires": {"owned": {"tutoring_center": 1}, "stats": {"reputation": 50}}
     }
   },
@@ -89,35 +89,35 @@
     "sharper_pencil": {
       "name": "Sharper Pencil",
       "description": "Correct answers are worth 2x as much.",
-      "cost": 100,
+      "cost": 60,
       "requires": {"owned": {"flashcards": 1}},
       "effects": [{"stat": "answer_value", "op": "mult", "value": 2}]
     },
     "highlighters": {
       "name": "Highlighters",
-      "description": "Correct answers are worth 5x as much.",
-      "cost": 1500,
+      "description": "Correct answers are worth 3x as much.",
+      "cost": 450,
       "requires": {"owned": {"flashcards": 1}},
-      "effects": [{"stat": "answer_value", "op": "mult", "value": 5}]
+      "effects": [{"stat": "answer_value", "op": "mult", "value": 3}]
     },
     "speed_reading": {
       "name": "Speed Reading",
-      "description": "Correct answers are worth 25x as much.",
-      "cost": 7500,
+      "description": "Correct answers are worth 4x as much.",
+      "cost": 2500,
       "requires": {"owned": {"flashcards_tier2": 1}},
-      "effects": [{"stat": "answer_value", "op": "mult", "value": 25}]
+      "effects": [{"stat": "answer_value", "op": "mult", "value": 4}]
     },
     "cheat_sheet": {
       "name": "Cheat Sheet",
-      "description": "Each correct answer also earns 1% of your income per second.",
-      "cost": 50000,
+      "description": "Each correct answer also earns 5% of your income per second.",
+      "cost": 15000,
       "requires": {"stats": {"reputation": 15}},
-      "effects": [{"stat": "answer_value", "op": "add_percent_of", "source": "income_per_second", "value": 1}]
+      "effects": [{"stat": "answer_value", "op": "add_percent_of", "source": "income_per_second", "value": 5}]
     },
     "group_chat": {
       "name": "Group Chat",
       "description": "Everyone shares answers: +10% income per second.",
-      "cost": 250000,
+      "cost": 55000,
       "requires": {"owned": {"study_buddy_tier2": 1}, "stats": {"reputation": 20}},
       "effects": [{"stat": "income_per_second", "op": "mult", "value": 1.1}]
     }

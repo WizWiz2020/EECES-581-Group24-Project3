@@ -315,6 +315,10 @@ class UpgradeTree:
     def apply_stats(self, game) -> dict[str, float]:
         """Write computed stats onto the game (game.answer_value, game.income_per_second, ...)."""
         stats = self.compute_stats()
+        multiplier = getattr(game, "prestige_multiplier", 1)
+        for stat in ("answer_value", "income_per_second"):
+            if stat in stats:
+                stats[stat] *= multiplier
         for stat, value in stats.items():
             setattr(game, stat, value)
         return stats
@@ -348,6 +352,6 @@ class UpgradeTree:
         self.owned = {iid: 0 for iid in self.items}
         owned = (data or {}).get("owned", {}) if isinstance(data, dict) else {}
         for iid, n in owned.items() if isinstance(owned, dict) else []:
-            if iid in self.items and isinstance(n, int) and n > 0:
+            if iid in self.items and type(n) is int and n > 0:
                 cap = self.items[iid].max_owned
                 self.owned[iid] = min(n, cap) if cap is not None else n

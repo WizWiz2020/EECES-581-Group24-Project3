@@ -4,11 +4,11 @@ This is a cookie-clicker-style game: answer homework questions manually for
 small amounts of cash, then spend that cash on producers (passive income)
 and upgrades in the Upgrade Shop. HomeworkGame is the one class that owns
 the overall game state (funds, reputation, the upgrade tree) and most of the
-UI, but three self-contained pages live in their own files and are just
+UI, but self-contained pages live in their own files and are just
 plugged in here:
     quiz_tab.py       -- QuizTab:       the Pop Quiz page + its own countdown/state
     cosmetics_tab.py  -- CosmeticsTab:  the Cosmetics page + the bouncy ball
-    games_tab.py / rebirth_tab.py -- simple "coming soon" placeholder pages
+    games_tab.py / rebirth_tab.py -- study breaks and permanent progression
 
 How the pieces fit together:
   * Pages ("home", "shop", "cheats", "quiz", ...) are tk.Frame children of
@@ -28,6 +28,8 @@ How the pieces fit together:
 """
 
 import json
+import math
+import tempfile
 import time
 import tkinter as tk
 from tkinter import messagebox, ttk
@@ -40,37 +42,51 @@ from theme import (
     COLOR_INCOME, COLOR_LOCKED, COLOR_OWNED, COLOR_PANEL, COLOR_REP, COLOR_REQ, COLOR_SHOP_BTN,
     COLOR_TITLE, COLOR_UPGRADE,
 )
-from games_tab import build_games_page
-from rebirth_tab import build_rebirth_page
+from games_tab import GamesTab, REWARD_COOLDOWN
+from rebirth_tab import REBIRTH_BONUS, RebirthTab
 from quiz_tab import QUIZ_INTERVAL_SECONDS, QuizTab
 from cosmetics_tab import CosmeticsTab
 
 FRAME_MS = 100                      # UI refresh rate: 10 frames/second, so funds visibly count up
-PRODUCER_CYCLE_SECONDS = 1.0        # how long a producer's progress bar takes to fill and pay out
+PRODUCER_CYCLE_SECONDS = 1.0        # visual cycle; passive earnings accrue continuously
 AUTOSAVE_FRAMES = 100                # autosave every 100 frames = 10 seconds
 SAVE_FILE = Path(__file__).with_name("save.json")   # player progress -- separate from upgrades.json,
                                                      # which only holds the item definitions/content
+HOMEWORK_PENALTY = 2
+
+
+def saved_number(value, default=0, limit=1e100):
+    """Keep malformed or nonfinite JSON values out of the running economy."""
+    if type(value) in (int, float) and 0 <= value <= limit:
+        return value
+    return default
 
 class HomeworkGame:
     def __init__(self, root):
         self.root = root
         self.root.title("Homework Game")
         self.root.geometry("700x700")
+        self.root.minsize(640, 620)
         self.root.configure(bg=COLOR_BG)
         self.root.protocol("WM_DELETE_WINDOW", self.on_exit)
 
         #starting variables that hold the funds, reputation, and value of each correct answer.
         self.funds = 0.0
         self.reputation = 0
+        self.rebirths = 0
         self.answer_value = 5
         self.income_per_second = 0.0
         self.playing = False       # becomes True once Play is pressed on the start menu
         self.ticks_since_save = 0
         self.last_save_time = None
+        self.save_failed = False
+        self.read_error = False
 
         #Games/Quiz/Cosmetics each own their own widgets and state, in their own files
         self.quiz_tab = QuizTab(self)
         self.cosmetics_tab = CosmeticsTab(self)
+        self.games_tab = GamesTab(self)
+        self.rebirth_tab = RebirthTab(self)
 
         #upgrade tree drives producers/upgrades and recomputes answer_value / income_per_second
         self.tree = UpgradeTree.from_file()
@@ -94,8 +110,8 @@ class HomeworkGame:
         self.shop_producer_rows = {}   # pid -> widget refs on the Shop page (buy + next tier upgrade)
         self.shop_upgrade_rows = {}    # uid -> widget refs for one-time, non-tier upgrades
 
-        self.generate_question()
         self.build_ui()
+        self.generate_question()
         self.update_game()
 
     def build_ui(self): #Builds every page once (as hidden frames) and starts on the start menu
@@ -114,7 +130,7 @@ class HomeworkGame:
 
         #Game title
         self.title_label = tk.Label(self.root, text="Homework Game", font=("Arial", 24, "bold"), bg=COLOR_BG, fg=COLOR_TITLE)
-        self.title_label.pack(pady=10)
+        self.title_label.pack(fill="x", padx=10, pady=(6, 2), ipady=6)
 
         self.stats = tk.Frame(self.root, bg=COLOR_BG)
         self.stats.pack(pady=5)
@@ -145,10 +161,10 @@ class HomeworkGame:
         self.build_home_page(self.home_frame)
         self.build_shop_page(self.shop_frame)
         self.build_cheat_page(self.cheat_frame)
-        build_games_page(self.games_frame, lambda: self.show_page("home"))
+        self.games_tab.build(self.games_frame)
         self.cosmetics_tab.build(self.cosmetics_frame)
         self.quiz_tab.build(self.quiz_frame)
-        build_rebirth_page(self.rebirth_frame, lambda: self.show_page("home"))
+        self.rebirth_tab.build(self.rebirth_frame)
 
         self.pages = {
             "menu": self.menu_frame, "home": self.home_frame, "shop": self.shop_frame,
@@ -159,10 +175,9 @@ class HomeworkGame:
         self.show_page("menu")
 
     def build_menu_page(self, parent): #The start menu: Play / Delete Save / Exit, shown before anything else
-        tk.Label(parent, text="Homework Game", font=("Arial", 30, "bold"), bg=COLOR_BG, fg=COLOR_TITLE).pack(pady=(60, 5))
         tk.Label(
             parent, text="Answer homework, build a study empire.", font=("Arial", 12), bg=COLOR_BG, fg=COLOR_REQ,
-        ).pack(pady=(0, 30))
+        ).pack(pady=(58, 30))
 
         tk.Button(
             parent, text="Play", font=("Arial", 14, "bold"), width=16, command=self.start_play,
@@ -185,62 +200,95 @@ class HomeworkGame:
         if not loaded:
             self.quiz_tab.next_time = time.time() + QUIZ_INTERVAL_SECONDS
         self.playing = True
+        self.last_tick = time.monotonic()
         self.menu_message_label.config(text="Save loaded." if loaded else "Starting a new game.")
         self.cosmetics_tab.apply_loaded_state()
         self.show_page("home")
+        if self.read_error:
+            self.message_label.config(text="Could not read the save file. Started with fresh progress.")
 
     def confirm_delete_save(self): #"Delete Save" button on the menu -- asks first, since it's permanent
         if not SAVE_FILE.exists():
             self.menu_message_label.config(text="No save file to delete.")
             return
         if messagebox.askyesno("Delete Save", "Delete your saved game? This cannot be undone."):
-            self.delete_save()
-            self.menu_message_label.config(text="Save deleted.")
+            try:
+                SAVE_FILE.unlink(missing_ok=True)
+            except OSError:
+                self.menu_message_label.config(text="Could not delete the save file.")
+            else:
+                self.menu_message_label.config(text="Save deleted.")
 
     def save_game(self): #Writes everything needed to resume to save.json (see module docstring)
         data = {
             "funds": self.funds, "reputation": self.reputation, "tree": self.tree.save_state(),
             "quiz": self.quiz_tab.get_save_data(), "cosmetics": self.cosmetics_tab.get_save_data(),
+            "rebirths": self.rebirths, "games_next_time": self.games_tab.next_time,
         }
-        with open(SAVE_FILE, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=2)
+        # An interrupted write leaves the previous save intact.
+        temporary = None
+        try:
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=SAVE_FILE.parent,
+                                             prefix=".save-", suffix=".tmp", delete=False) as f:
+                temporary = Path(f.name)
+                json.dump(data, f, indent=2, allow_nan=False)
+            temporary.replace(SAVE_FILE)
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
 
     def load_game(self): #Returns True if an existing save was loaded
-        if not SAVE_FILE.exists():
-            return False
         try:
             with open(SAVE_FILE, encoding="utf-8") as f:
                 data = json.load(f)
-        except (json.JSONDecodeError, OSError):
+        except FileNotFoundError:
             return False
-        self.funds = data.get("funds", 0.0)
-        self.reputation = data.get("reputation", 0)
+        except (ValueError, OSError):
+            self.read_error = True
+            return False
+        if not isinstance(data, dict):
+            self.read_error = True
+            return False
+        self.funds = saved_number(data.get("funds"))
+        self.reputation = int(saved_number(data.get("reputation")))
+        self.rebirths = int(saved_number(data.get("rebirths"), limit=1_000_000))
+        self.games_tab.next_time = saved_number(data.get("games_next_time"), limit=time.time() + REWARD_COOLDOWN)
         self.tree.restore_state(data.get("tree"))
         self.tree.apply_stats(self)
         self.quiz_tab.load_save_data(data.get("quiz"))
         self.cosmetics_tab.load_save_data(data.get("cosmetics"))
         return True
 
-    def delete_save(self): #Removes save.json; the next Play then starts a brand-new game
-        if SAVE_FILE.exists():
-            SAVE_FILE.unlink()
-
     def on_exit(self): #Saves (if a game is in progress) before closing the window
-        if self.playing:
-            self.save_game()
+        if self.playing and not self.perform_save() and not messagebox.askyesno(
+            "Save failed", "Close the game anyway? Recent progress may be lost.", parent=self.root,
+        ):
+            return
+        self.cosmetics_tab.ball.despawn()
         self.root.destroy()
 
     def perform_save(self): #Shared by autosave and the manual Save button
-        self.save_game()
+        try:
+            self.save_game()
+        except (OSError, ValueError):
+            self.save_failed = True
+            self.update_last_saved_label()
+            return False
+        self.save_failed = False
         self.last_save_time = time.time()
+        return True
 
     def manual_save(self): #Save button: saves now and gives a brief "Saved!" confirmation
-        self.perform_save()
+        if not self.playing or not self.perform_save():
+            return
         self.update_last_saved_label()
         self.save_button.config(text="Saved!")
         self.root.after(1200, lambda: self.save_button.config(text="Save"))
 
     def update_last_saved_label(self): #Turns the last save's timestamp into "Saved Xs/Xm ago" text
+        if self.save_failed:
+            self.last_saved_label.config(text="Could not save. Try Save again.")
+            return
         if self.last_save_time is None:
             self.last_saved_label.config(text="Not saved yet")
             return
@@ -257,6 +305,8 @@ class HomeworkGame:
 
         self.question_label = tk.Label(manual, text="", font=("Arial", 18), bg=COLOR_PANEL, fg=COLOR_TITLE)
         self.question_label.pack()
+        self.reward_label = tk.Label(manual, bg=COLOR_PANEL, fg=COLOR_REQ)
+        self.reward_label.pack()
 
         answer_row = tk.Frame(manual, bg=COLOR_PANEL)
         answer_row.pack(pady=8)
@@ -342,16 +392,28 @@ class HomeworkGame:
         scrollbar = tk.Scrollbar(shop_box, orient="vertical", command=canvas.yview)
         self.shop_list_frame = tk.Frame(canvas, bg=COLOR_BG)
 
-        self.shop_list_frame.bind(
-            "<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all"))
-        )
-        canvas.create_window((0, 0), window=self.shop_list_frame, anchor="nw")
+        self.shop_list_frame.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
+        window = canvas.create_window((0, 0), window=self.shop_list_frame, anchor="nw")
+        canvas.bind("<Configure>", lambda e: canvas.itemconfigure(window, width=e.width))
+        self.shop_canvas = canvas
+        self.root.bind("<MouseWheel>", self.scroll_shop, add="+")
+        self.root.bind("<Button-4>", self.scroll_shop, add="+")
+        self.root.bind("<Button-5>", self.scroll_shop, add="+")
         canvas.configure(yscrollcommand=scrollbar.set)
 
         canvas.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
 
         self.build_shop_rows()
+
+    def scroll_shop(self, event):
+        if self.current_page != "shop":
+            return
+        if event.num in (4, 5):
+            steps = -1 if event.num == 4 else 1
+        else:
+            steps = -int(event.delta / 120) or (-1 if event.delta > 0 else 1)
+        self.shop_canvas.yview_scroll(steps, "units")
 
     def requirement_text(self, item_id): #Human-readable "Requires: ..." line for an item, or None
         item = self.tree.items[item_id]
@@ -467,15 +529,17 @@ class HomeworkGame:
 
     def refresh_shop_values(self): #Updates text/button state in place -- no widgets destroyed, so no flicker
         for pid, widgets in self.shop_producer_rows.items():
+            item = self.tree.items[pid]
             owned = self.tree.owned[pid]
             can_buy, reason = self.tree.check_purchase(pid, self)
             unlocked = self.tree.is_unlocked(pid, self)
 
-            widgets["name_label"].config(text=self.tree.items[pid].name + ("  (owned)" if owned else ""))
+            widgets["name_label"].config(text=item.name)
             if owned:
-                status, color = "Owned", COLOR_OWNED
+                status, color = f"Owned | ${self.producer_income(pid):,.2f}/s", COLOR_OWNED
             elif unlocked:
-                status, color = f"Cost: ${self.tree.cost(pid):,.0f}", COLOR_COST
+                income = item.produces["income_per_second"] * self.prestige_multiplier
+                status, color = f"${self.tree.cost(pid):,.0f} | +${income:,.2f}/s", COLOR_COST
             else:
                 status, color = f"Locked - {reason}", COLOR_LOCKED
             widgets["status_label"].config(text=status, fg=color)
@@ -552,7 +616,7 @@ class HomeworkGame:
                 for eff in self.tree.items[iid].effects:
                     if eff.get("producer") == pid:
                         mult *= eff["value"] ** n
-        return item.produces.get("income_per_second", 0) * owned * mult
+        return item.produces.get("income_per_second", 0) * owned * mult * self.prestige_multiplier
 
     def tier_added_income(self, pid, tier_id): #How much $/s buying this tier would add, from current output
         mult = next(eff["value"] for eff in self.tree.items[tier_id].effects if eff.get("producer") == pid)
@@ -579,10 +643,24 @@ class HomeworkGame:
             state["progress"] = (state["progress"] + (dt / PRODUCER_CYCLE_SECONDS) * 100) % 100
             state["bar"]["value"] = state["progress"]
 
-    def generate_question(self): #Question generation: Definitly wanna add more question
-        self.a = random.randint(1, 10)
-        self.b = random.randint(1, 10)
-        self.correct_answer = self.a + self.b
+    def generate_question(self):
+        # Shuffle once per set so players see every operation without long random streaks.
+        if not getattr(self, "question_types", []):
+            self.question_types = ["+", "-", "×", "÷"]
+            random.shuffle(self.question_types)
+        operator = self.question_types.pop()
+        a, b = random.randint(2, 12), random.randint(2, 12)
+        if operator == "+":
+            self.correct_answer = a + b
+        elif operator == "-":
+            a, b = max(a, b), min(a, b)
+            self.correct_answer = a - b
+        elif operator == "×":
+            self.correct_answer = a * b
+        else:
+            self.correct_answer = a
+            a *= b  # Multiplying first guarantees an exact integer quotient.
+        self.question_label.config(text=f"What is {a} {operator} {b}?")
 
     def submit_answer(self): #Answer submission and validation
         raw = self.answer_entry.get()
@@ -594,7 +672,7 @@ class HomeworkGame:
         try:
             answer = int(raw)
         except ValueError:
-            self.message_label.config(text="Enter a number.")
+            self.message_label.config(text="Enter a whole number.")
             return
 
         if answer == self.correct_answer: #adds funds and reputation if correct, subtracts reputation if incorrect
@@ -602,11 +680,38 @@ class HomeworkGame:
             self.reputation += 1
             self.message_label.config(text=f"Correct! +${self.answer_value:,.2f} and +1 reputation.")
         else:
-            self.reputation = max(0, self.reputation - 10)
-            self.message_label.config(text="Incorrect. -10 reputation.")
+            loss = min(self.reputation, HOMEWORK_PENALTY)
+            self.reputation -= loss
+            self.message_label.config(text=f"The answer was {self.correct_answer}. -{loss} reputation.")
 
         self.answer_entry.delete(0, tk.END)
         self.generate_question()
+
+    @property
+    def prestige_multiplier(self):
+        return 1 + self.rebirths * REBIRTH_BONUS
+
+    def rebirth(self):
+        # Recheck after the modal dialog. A rejected save restores the current run.
+        if not self.rebirth_tab.can_rebirth():
+            return
+        funds, reputation, owned = self.funds, self.reputation, self.tree.save_state()
+        self.rebirths += 1
+        self.funds = self.reputation = 0
+        self.tree.restore_state(None)
+        self.tree.apply_stats(self)
+        if not self.perform_save():
+            self.rebirths -= 1
+            self.funds, self.reputation = funds, reputation
+            self.tree.restore_state(owned)
+            self.tree.apply_stats(self)
+            return
+        self.advance_producer_bars(0)
+        self.refresh_home_producers()
+        self.answer_entry.delete(0, tk.END)
+        self.generate_question()
+        self.message_label.config(text=f"New run started. Homework and passive income ×{self.prestige_multiplier:g}.")
+        self.show_page("home")
 
     def build_cheat_page(self, parent): #Reached by typing "cheats" into the homework answer box
         tk.Button(
@@ -652,11 +757,15 @@ class HomeworkGame:
         except ValueError:
             self.cheat_message_label.config(text="Enter a number.")
             return
+        if not math.isfinite(amount) or amount <= 0 or amount + self.funds > 1e100:
+            self.cheat_message_label.config(text="Enter a positive, finite amount within the funds limit.")
+            return
         self.funds += amount
         self.cheat_message_label.config(text=f"Cheat used: +${amount:,.2f} funds.")
         self.cheat_entry.delete(0, tk.END)
 
     def show_page(self, name): #Swaps the visible page between the menu and the game pages
+        self.current_page = name
         for frame in self.pages.values():
             frame.pack_forget()
         self.pages[name].pack(fill="both", expand=True)
@@ -669,16 +778,22 @@ class HomeworkGame:
             self.save_bar.pack(fill="x", padx=10, pady=(8, 0), before=self.title_label)
         if name == "shop":
             self.refresh_shop_values()
-        #Leaving the quiz page resets it back to idle so it shows a fresh countdown/state next visit
+        # In-progress quizzes remain available while the player visits other pages.
         if name != "quiz":
             self.quiz_tab.on_leave()
+        if name != "games":
+            self.games_tab.on_leave()
+        if name == "home":
+            self.answer_entry.focus_set()
 
     def update_game(self): #Runs 10x/second so funds visibly count up and producer bars animate smoothly
         if not self.playing:
             self.root.after(FRAME_MS, self.update_game)
             return
 
-        dt = FRAME_MS / 1000
+        now = time.monotonic()
+        dt = now - self.last_tick
+        self.last_tick = now
         self.tree.tick(self, seconds=dt)
         self.advance_producer_bars(dt)
 
@@ -686,15 +801,19 @@ class HomeworkGame:
         self.income_label.config(text=f"Income: ${self.income_per_second:,.2f}/s")
         self.rep_label.config(text=f"Reputation: {self.reputation}")
 
-        self.question_label.config(
-            text=f"What is {self.a} + {self.b}?"
-        )
+        self.reward_label.config(text=f"Correct answer earns ${self.answer_value:,.2f} and +1 reputation")
 
         self.refresh_home_producers()
-        self.refresh_shop_values()
+        if self.current_page == "shop":
+            self.refresh_shop_values()
+        elif self.current_page == "games":
+            self.games_tab.update()
+        elif self.current_page == "rebirth":
+            self.rebirth_tab.update()
+        elif self.current_page == "cosmetics":
+            self.cosmetics_tab.update()
         self.update_last_saved_label()
         self.quiz_tab.update()
-        self.cosmetics_tab.update()
 
         self.ticks_since_save += 1
         if self.ticks_since_save >= AUTOSAVE_FRAMES:
@@ -703,6 +822,7 @@ class HomeworkGame:
 
         self.root.after(FRAME_MS, self.update_game)
 
-root = tk.Tk()
-game = HomeworkGame(root)
-root.mainloop()
+if __name__ == "__main__":
+    root = tk.Tk()
+    game = HomeworkGame(root)
+    root.mainloop()
