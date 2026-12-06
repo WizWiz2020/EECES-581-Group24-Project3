@@ -1,5 +1,11 @@
 """Pop Quiz tab for homework_empire_tkinter.py.
 
+Programmers: Sione Daniels (Tkinter baseline), Han Zheng (release integration, with Codex assistance).
+Revision: 2026-12-05, published the original tab, then tightened its layout and timer handling.
+Preconditions: build the page and navigation button before running the game tick.
+Postconditions: an attempt changes reputation once and saves the next availability time.
+Errors: an invalid saved timer is replaced with the default countdown.
+
 A new quiz becomes available every QUIZ_INTERVAL_SECONDS. Each quiz is 5
 multiplication/division multiple-choice questions. 60%+ awards reputation
 (3 per correct answer); below 60% is a fail that costs QUIZ_FAIL_PENALTY.
@@ -80,7 +86,7 @@ class QuizTab:
         {"idle": self.idle_frame, "in_progress": self.progress_frame, "results": self.results_frame}[state].pack(fill="both", expand=True)
 
     def on_leave(self): #Called by the main game when navigating away from the quiz page
-        if self.state != "idle":
+        if self.state == "results":
             self.show_state("idle")
 
     def remaining_seconds(self): #Seconds until the next quiz unlocks, clamped to 0 once it's ready
@@ -123,8 +129,9 @@ class QuizTab:
         return questions
 
     def start_quiz(self): #Builds a fresh set of questions and shows the in-progress sub-page
-        if self.remaining_seconds() > 0:
+        if self.state != "idle" or self.remaining_seconds() > 0:
             return
+        self.next_time = time.time() + QUIZ_INTERVAL_SECONDS
         self.questions = self.generate_questions()
 
         for widget in self.progress_frame.winfo_children():
@@ -137,16 +144,17 @@ class QuizTab:
         self.selected = [None] * len(self.questions)
         for i, q in enumerate(self.questions):
             block = tk.Frame(self.progress_frame, bg=COLOR_PANEL)
-            block.pack(fill="x", pady=6, anchor="w")
-            tk.Label(block, text=f"{i + 1}. {q['text']}", font=("Arial", 12, "bold"), bg=COLOR_PANEL, fg=COLOR_TITLE).pack(anchor="w")
+            block.pack(fill="x", pady=8, anchor="w")
+            tk.Label(block, text=f"{i + 1}. {q['text']}", width=17, anchor="w",
+                     font=("Arial", 12, "bold"), bg=COLOR_PANEL, fg=COLOR_TITLE).pack(side="left")
 
             choices_row = tk.Frame(block, bg=COLOR_PANEL)
-            choices_row.pack(anchor="w")
+            choices_row.pack(side="left")
             option_buttons = []
             for choice in q["choices"]:
                 btn = tk.Button(
                     choices_row, text=str(choice), font=("Arial", 11), bg=COLOR_PANEL, fg=COLOR_TITLE,
-                    activebackground=COLOR_PANEL, relief="raised", padx=10, pady=4,
+                    activebackground=COLOR_PANEL, relief="raised", width=4, pady=4,
                 )
                 btn.pack(side="left", padx=6)
                 option_buttons.append((btn, choice))
@@ -169,6 +177,8 @@ class QuizTab:
                 btn.config(bg=COLOR_PANEL, fg=COLOR_TITLE, relief="raised")
 
     def submit_quiz(self): #Grades the quiz: 60%+ awards reputation, below 60% is a fail that costs 15
+        if self.state != "in_progress":
+            return
         correct_count = sum(
             1 for choice, q in zip(self.selected, self.questions) if choice == q["correct"]
         )
@@ -176,8 +186,8 @@ class QuizTab:
         self.next_time = time.time() + QUIZ_INTERVAL_SECONDS
 
         if pct < 60:
-            penalty = QUIZ_FAIL_PENALTY
-            self.game.reputation = max(0, self.game.reputation - penalty)
+            penalty = min(self.game.reputation, QUIZ_FAIL_PENALTY)
+            self.game.reputation -= penalty
             self.results_label.config(
                 text=f"You scored {correct_count}/{len(self.questions)} ({pct:.0f}%) - FAILED\n-{penalty} Reputation",
                 fg=COLOR_LOCKED,
@@ -198,4 +208,6 @@ class QuizTab:
         return {"next_time": self.next_time}
 
     def load_save_data(self, data): #data is whatever get_save_data() returned, or None on a fresh game
-        self.next_time = (data or {}).get("next_time", time.time() + QUIZ_INTERVAL_SECONDS)
+        fallback = time.time() + QUIZ_INTERVAL_SECONDS
+        saved = data.get("next_time") if isinstance(data, dict) else None
+        self.next_time = min(saved, fallback) if type(saved) in (int, float) and 0 <= saved < float("inf") else fallback
