@@ -1,4 +1,11 @@
-"""Prestige requirements and confirmation page."""
+"""Prestige requirements and confirmation page.
+
+Programmers: Han Zheng (release integration, with Codex assistance).
+Revision: 2026-12-05, implemented Rebirth and campaign reset messaging.
+Preconditions: the game supplies an active campaign and upgrade tree.
+Postconditions: confirmation delegates an eligible reset to the controller.
+Errors: disabled or canceled actions leave the run unchanged.
+"""
 
 import tkinter as tk
 from tkinter import messagebox
@@ -20,7 +27,7 @@ class RebirthTab:
         return REBIRTH_BASE_COST * (self.game.rebirths + 1)
 
     def can_rebirth(self):
-        return (self.game.funds >= self.cost
+        return (not self.game.campaign.lost and self.game.funds >= self.cost
                 and self.game.reputation >= REBIRTH_REPUTATION
                 and self.game.tree.owned[REBIRTH_PRODUCER] > 0)
 
@@ -34,7 +41,7 @@ class RebirthTab:
                                  justify="left", font=("Arial", 12))
         self.progress.pack(anchor="w")
         tk.Label(box, text="Gain a permanent 25 percentage points of bonus to homework and passive income.\n"
-                           "Your funds, reputation, producers and upgrades reset. Cosmetics stay.",
+                           "Your funds, reputation, producers, upgrades and campaign reset. Cosmetics stay.",
                  bg=COLOR_PANEL, fg=COLOR_REQ, justify="left", wraplength=530).pack(anchor="w", pady=16)
         self.button = tk.Button(box, text="Rebirth", command=self.confirm, bg=COLOR_REP, fg="white")
         self.button.pack(anchor="w")

@@ -1,5 +1,11 @@
 """Cosmetics tab for homework_empire_tkinter.py.
 
+Programmers: Sione Daniels (Tkinter baseline), Han Zheng (release integration, with Codex assistance).
+Revision: 2026-12-05, published the ball shop and later added header styles and save migration.
+Preconditions: build the page before applying a saved cosmetic.
+Postconditions: owned cosmetics restore independently of the campaign.
+Errors: unsupported window transparency falls back to a solid background.
+
 Players can buy header styles and a red bouncy ball. BouncyBall owns its
 floating window, physics, and drag handling.
 

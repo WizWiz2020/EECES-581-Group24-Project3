@@ -1,6 +1,13 @@
 """
 Upgrade tree for Homework Business (game logic layer).
 
+Programmers: Mason West (upgrade tree), Sione Daniels (expanded main baseline),
+Han Zheng (release integration, with Codex assistance).
+Revisions: 2026-12-04, original tree. 2026-12-05, tier and campaign integration.
+Preconditions: a valid item catalog and a game object with the relevant currencies.
+Postconditions: accepted purchases update ownership and recompute game stats.
+Errors: invalid catalog references raise ValueError. Locked purchases return a reason.
+
 No UI code, and it doesn't import the main game. It works on any game
 object with plain attributes: funds, reputation, answer_value,
 income_per_second (e.g. HomeworkGame, or a model class later).
@@ -315,8 +322,11 @@ class UpgradeTree:
     def apply_stats(self, game) -> dict[str, float]:
         """Write computed stats onto the game (game.answer_value, game.income_per_second, ...)."""
         stats = self.compute_stats()
-        multiplier = getattr(game, "prestige_multiplier", 1)
-        for stat in ("answer_value", "income_per_second"):
+        prestige = getattr(game, "prestige_multiplier", 1)
+        for stat, multiplier in (
+            ("answer_value", getattr(game, "homework_multiplier", prestige)),
+            ("income_per_second", getattr(game, "passive_multiplier", prestige)),
+        ):
             if stat in stats:
                 stats[stat] *= multiplier
         for stat, value in stats.items():

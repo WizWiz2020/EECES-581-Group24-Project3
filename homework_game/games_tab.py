@@ -1,4 +1,11 @@
-"""Two short study breaks with a shared reward cooldown."""
+"""Two short study breaks with a shared reward cooldown.
+
+Programmers: Han Zheng (release integration, with Codex assistance).
+Revision: 2026-12-05, replaced the Games placeholder with Number Sprint and Memory Notes.
+Preconditions: build the tab before starting a round.
+Postconditions: a completed round awards cash once and starts no extra timers.
+Errors: late answers end the round and leaving cancels it.
+"""
 
 import random
 import time

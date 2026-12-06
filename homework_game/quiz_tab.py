@@ -1,5 +1,11 @@
 """Pop Quiz tab for homework_empire_tkinter.py.
 
+Programmers: Sione Daniels (Tkinter baseline), Han Zheng (release integration, with Codex assistance).
+Revision: 2026-12-05, published the original tab, then tightened its layout and timer handling.
+Preconditions: build the page and navigation button before running the game tick.
+Postconditions: an attempt changes reputation once and saves the next availability time.
+Errors: an invalid saved timer is replaced with the default countdown.
+
 A new quiz becomes available every QUIZ_INTERVAL_SECONDS. Each quiz is 5
 multiplication/division multiple-choice questions. 60%+ awards reputation
 (3 per correct answer); below 60% is a fail that costs QUIZ_FAIL_PENALTY.

@@ -1,56 +1,59 @@
-# Sprint Release Requirements
+# Sprint Release Report
 
-Homework Game · EECS 581 · Group 24 · December 5, 2026
+Homework Game · EECS 581 · Group 24 · Fall 2026
 
-## Release basis
+**Final software delivery: 19 of 19 original requirements, 59 story points.** The final sprint adds 11 requirements worth 35 points. The spreadsheet preserves the original estimates and priorities, orders the original requirement IDs numerically, and assigns each complete story to its first verified delivery checkpoint.
 
-This update uses all 19 rows of [Requirements Stack (1).xlsx](Requirements%20Stack%20%281%29.xlsx), the [initial architecture](Initial%20Architecture%20Document.pdf), the Tkinter baseline at [`c9ff484`](https://github.com/WizWiz2020/EECES-581-Group24-Project3/commit/c9ff484cf7f03cd9d4ad708c5b14e92261eae467), and the implementation and regression checks on `sprint-release-completion`. Points and priority below are transcribed from the original stack. Its Sprint No. column is blank, so the historical record below uses commits and their timestamps.
+| Submission item | Material |
+| --- | --- |
+| Sprint 3 release source | [Sprint 3 checkpoint `f9d1a03`](https://github.com/WizWiz2020/EECES-581-Group24-Project3/tree/f9d1a036d13f33ae66efbadda375e33f9e85f82f) |
+| Final software under review | [Completion branch](https://github.com/WizWiz2020/EECES-581-Group24-Project3/tree/sprint-release-completion) and [start and test instructions](../README.md) |
+| Updated Requirements Stack | [Requirements Stack.xlsx](Requirements%20Stack.xlsx) |
+| Next Sprint Requirements Artifacts for the Sprint 3 submission | [Final Sprint Requirements Artifacts](Final%20Sprint%20Requirements%20Artifacts.md) |
+| Team contributions | [Contribution record](Team%20Contributions.md) |
 
-## Updated requirements stack
+Canvas requests the repository's default branch URL for the grading freeze. The review branch holds the complete release pending team approval. See the [Sprint Releases rubric](https://canvas.ku.edu/courses/201692/assignments/1454719) and the [Final Sprint Release software rubric](https://canvas.ku.edu/courses/201692/assignments/1454717).
 
-| ID | Requirement | Points | Priority | Release status and evidence |
+## Release checkpoints and point delivery
+
+| Sprint | Course deadline (Central Time) | Planned SP recorded | Delivered SP | Verified evidence |
 | --- | --- | ---: | ---: | --- |
-| 1 | Modular game screen/UI | 8 | 1 | Implemented. Existing Tkinter shell and shop retained, with separate quiz, Games, Cosmetics and Rebirth modules. The shop resizes and scrolls, and the quiz layout fits the supported minimum window. |
-| 2 | Realtime clock tracker/subsystem updater | 1 | 1 | Implemented. Tk timer uses elapsed monotonic time for passive income and producer bars. Quiz and Games show live countdowns. |
-| 3 | Manual (slow) progression method | 1 | 2 | Implemented. Enter a whole number for one of four arithmetic operations to earn cash and reputation. |
-| 4 | Incremental upgrades for passive progression | 3 | 2 | Implemented. Seven producers, 35 producer tiers, five standalone upgrades, and prerequisite and affordability checks. |
-| 5.1 | Reputation system | 3 | 3 | Implemented. Homework and Pop Quiz change reputation. Reputation is saved and restored. |
-| 5.2 | Consequences for high/low reputation | 2 | 3 | Implemented. Tutor, Tutoring Center, Homework AI, certain upgrades and Rebirth require reputation. Wrong answers can delay access by lowering reputation. |
-| 6.1 | Debt tracking | 1 | 3 | Open. Proposed next sprint. |
-| 6.2 | Debt-based loss condition (bad ending) | 1 | 3 | Open. Proposed next sprint after debt tracking. |
-| 6.3 | Debt victory (fakeout ending) | 1 | 3 | Open. Proposed next sprint after debt tracking. |
-| 7.1 | Research points system | 3 | 4 | Open. Proposed next sprint after the debt stories. |
-| 7.2 | Research tree | 8 | 4 | Open. Depends on research points. |
-| 8.1 | AI cluster research and purchase options | 3 | 5 | Open. The existing Homework AI producer belongs to the passive shop. Cluster research and separate purchases remain future work. |
-| 8.2 | Cloud computing AI cluster alternative/add-on | 2 | 5 | Open. Depends on the research and cluster paths. |
-| 7.3 | Researchable late-game incremental upgrades | 5 | 5 | Open. Depends on the research tree. |
-| 8.3 | Singularity victory (good ending) | 1 | 5 | Open. Depends on the chosen late-game victory goal. |
-| 9 | Random events | 8 | 6 | Open. Pop Quiz is periodic and its questions are randomized. Random event triggers and outcomes remain future work. |
-| 10 | Save/load games | 5 | 6 | Implemented for active release systems. Existing Tkinter saves load, new fields persist, failed writes preserve the prior save, and malformed input falls back safely. Future debt and research fields belong to their feature stories. |
-| 11 | Limited offline progression (system clock) | 2 | 6 | Open. Quiz and Games timers can elapse while closed. Offline cash accrual is proposed for the next sprint. |
-| 12 | Prestige system | 1 | 6 | Implemented as Rebirth. The confirmed reset preserves cosmetics and cooldowns, persists the Rebirth count, and applies a permanent stacking bonus. |
+| 1 | Nov 8, 2026 | Unrecorded | 0 | [Oct 25 Godot prototype](https://github.com/WizWiz2020/EECES-581-Group24-Project3/tree/cc7f69a9eb130e87a5ef233929678ef744b37408) established the screen and partial homework loop. The snapshot has a zero initial answer payout and no passive progression. |
+| 2 | Nov 22, 2026 | Unrecorded | 4 | [Nov 17 Tkinter checkpoint](https://github.com/WizWiz2020/EECES-581-Group24-Project3/tree/ea0ad99bfac09ce9edbfc17268b593fb987cb124) shows a working funds and reputation loop for manual homework. |
+| 3 | Dec 6, 2026 | Unrecorded | 20 | [Dec 5 release checkpoint](https://github.com/WizWiz2020/EECES-581-Group24-Project3/tree/f9d1a036d13f33ae66efbadda375e33f9e85f82f) provides modular screens, scheduled updates, passive progression, reputation requirements, save/load and Rebirth. |
+| 4 (Final) | Dec 13, 2026 | 35 | 35 | [Final Sprint Requirements Artifacts](Final%20Sprint%20Requirements%20Artifacts.md) and [Final source](https://github.com/WizWiz2020/EECES-581-Group24-Project3/tree/sprint-release-completion) cover the remaining 11 stories. |
+| **Project** | | **Partial record** | **59** | All 19 original stories across the verified checkpoints. |
 
-## Additional release work
+The [archived original Requirements Stack](Requirements%20Stack%20%281%29.xlsx) left Sprint No. blank. The checkpoint table records what can be verified from repository history. Sprint 4's planned column reflects the scope stated in this release's Final Sprint Requirements Artifacts. The project uses the estimates from the original stack and the team's [Agile Reference Stories spreadsheet](Agile%20Reference%20Stories%20Spreadsheet%20%281%29.xlsx). GTA cohort point averages and relative quality rankings are available to the grader.
 
-These items came from the group's remaining-work list. The requirement IDs above remain those of the original stack.
+## Requirement to evidence matrix
 
-| Group item | Acceptance evidence |
-| --- | --- |
-| Mini-games | Number Sprint grades exact sums. Memory Notes hides a sequence before the choices appear. Rounds enforce a timer and shared cooldown, pay once, and can be canceled by leaving. |
-| Rebirth | First unlock at $250,000, 25 reputation and Hired Tutor ownership. Cancel preserves progress. A failed save restores the run. A confirmed reset immediately persists the new run with a +25% bonus. |
-| More Cosmetics | Blueprint and Library headers can be bought and equipped. The existing ball still spawns, toggles and carries over from a legacy save. |
-| More manual question types | Every group of four prompts includes addition, nonnegative subtraction, multiplication and exact division. Invalid input leaves the question and reputation unchanged. |
-| UI polish | Homework displays its current reward, shop rows display output alongside pricing, and all five quiz questions and the submit button fit at the minimum window size. |
-| Balance | Flashcards still cost three correct answers and earn $0.20/s. Study Buddy costs $80. Tier prices target about two minutes of added output before global bonuses. Rebirth's escalating cash target and the reduced manual reputation penalty keep early progress viable. These are release tuning choices. |
+| ID | Sprint | SP | Delivered behavior | Verification in `tests/test_game.py` |
+| --- | ---: | ---: | --- | --- |
+| 1 | 3 | 8 | Modular Tkinter pages, scoped controls, compact quiz and research layouts, and a scrollable catalog | `test_all_producers_tiers_and_upgrades`, `test_quiz_grading_navigation_and_layout`, `test_research_effects_provider_pricing_and_compute_expiry` |
+| 2 | 3 | 1 | Active elapsed-time updates for cash, debt, research, compute, events and displayed timers | `test_debt_payoff_default_restart_and_saved_outcome`, `test_research_effects_provider_pricing_and_compute_expiry` |
+| 3 | 2 | 1 | Manual integer answers earn cash. Four operations now rotate. | `test_menu_questions_and_cheats` |
+| 4 | 3 | 3 | Seven producers, 35 tiers and five standalone upgrades with costs, prerequisites and live output | `test_all_producers_tiers_and_upgrades` |
+| 5.1 | 2 | 3 | Homework, quizzes and events change a persisted, nonnegative reputation balance | `test_menu_questions_and_cheats`, `test_quiz_grading_navigation_and_layout`, `test_seeded_events_choice_limits_and_migration` |
+| 5.2 | 3 | 2 | Reputation unlocks clients, upgrades and Rebirth. Poor performance can delay access. | `test_all_producers_tiers_and_upgrades`, `test_quiz_grading_navigation_and_layout` |
+| 6.1 | 4 | 1 | Visible $180 loan with partial or full payments and a persisted active-play deadline | `test_debt_payoff_default_restart_and_saved_outcome` |
+| 6.2 | 4 | 1 | Loan default ends the run, stops accrual and offers a confirmed restart | `test_debt_payoff_default_restart_and_saved_outcome` |
+| 6.3 | 4 | 1 | Loan payoff milestone continues the same run and persists | `test_debt_payoff_default_restart_and_saved_outcome` |
+| 7.1 | 4 | 3 | RP accumulates through the laptop, correct answers and an event choice | `test_research_effects_provider_pricing_and_compute_expiry`, `test_seeded_events_choice_limits_and_migration` |
+| 7.2 | 4 | 8 | Six prerequisite-linked research nodes with prices, ownership and visible effects | `test_research_effects_provider_pricing_and_compute_expiry` |
+| 7.3 | 4 | 5 | Research upgrades improve production, compute throughput and passive RP | `test_research_effects_provider_pricing_and_compute_expiry` |
+| 8.1 | 4 | 3 | Cluster Design unlocks a purchasable simulated local cluster | `test_research_effects_provider_pricing_and_compute_expiry`, `test_fresh_runs_reach_singularity_through_local_and_cloud` |
+| 8.2 | 4 | 2 | Cloud Systems unlocks renewable simulated compute, usable alone or with a cluster | `test_research_effects_provider_pricing_and_compute_expiry`, `test_fresh_runs_reach_singularity_through_local_and_cloud` |
+| 8.3 | 4 | 1 | Debt-free run with Advanced Models and 300 compute unlocks a persistent Singularity win | `test_fresh_runs_reach_singularity_through_local_and_cloud` |
+| 9 | 4 | 8 | Random, persisted Business events with eligibility, costs and competing outcomes | `test_seeded_events_choice_limits_and_migration` |
+| 10 | 3 | 5 | Compatible autosave, manual save, exit save, failure recovery and tolerant loading | `test_corrupt_save_autosave_and_delete`, `test_legacy_save_cosmetics_and_persistence`, `test_offline_cap_clock_skew_duplicate_claim_and_write_failure` |
+| 11 | 4 | 2 | System-clock cash award capped at 15 minutes, with one atomic claim | `test_offline_cap_clock_skew_duplicate_claim_and_write_failure` |
+| 12 | 3 | 1 | Confirmed Rebirth resets the run and persists an accumulating permanent bonus | `test_rebirth_confirmation_failure_retry_and_reload` |
 
-## Recorded project history
+## Demonstration and regression results
 
-| Commit date | Evidence from GitHub |
-| --- | --- |
-| Oct 25, 2026 | Sione Daniels added the [initial architecture PDF](https://github.com/WizWiz2020/EECES-581-Group24-Project3/commit/dc35a54f0f502ba11259551d5015e8222c0f8bd4) and the [two spreadsheets](https://github.com/WizWiz2020/EECES-581-Group24-Project3/commit/64b9ffc6fdbb9d3b84c65889042cdb4a6324df1d). Caleb Harmsen uploaded the [Godot prototype](https://github.com/WizWiz2020/EECES-581-Group24-Project3/commit/cc7f69a9eb130e87a5ef233929678ef744b37408). |
-| Nov 17, 2026 | Caleb Harmsen added a [Python/Tkinter version](https://github.com/WizWiz2020/EECES-581-Group24-Project3/commit/ba50ec454bac06fdb1abd7630c86c87d76e79b0a), followed by [Sione Daniels's update](https://github.com/WizWiz2020/EECES-581-Group24-Project3/commit/ea0ad99bfac09ce9edbfc17268b593fb987cb124). |
-| Dec 5, 2026 | Sione Daniels uploaded the [Tkinter files in `homework_game/`](https://github.com/WizWiz2020/EECES-581-Group24-Project3/commit/81c6544fdf099996fa5fbbad68a4eb590d3ebd9b), including the upgrade tree, quiz and ball. Four later commits removed the remaining Godot files, ending at [the release baseline](https://github.com/WizWiz2020/EECES-581-Group24-Project3/commit/c9ff484cf7f03cd9d4ad708c5b14e92261eae467). |
+Run `python homework_game/homework_empire_tkinter.py` and click **Play**. Earn $15 through homework, buy Flashcards, then use the Business and Research pages to follow the campaign. At the Research page, the choice between a permanent local installation and renewable cloud access gives two ways to reach the same win condition.
 
-## Verification
+Run `python -m unittest discover -s tests -v` to reproduce the Windows Tkinter check. The suite passed 12 tests. It played fresh runs through both computing routes at an accelerated clock, checked the shop and timer-based activities, and verified multiple endings, backward-compatible saves, the offline cap and atomic write failures. Eight game modules and the shared palette include programmer, revision, precondition, postcondition and error prologues, with block comments for the game loop, save handling and campaign state.
 
-The regression suite runs against real Tk widgets and isolated JSON saves. It covers the menu and cheat panel, all four homework operations, every producer and upgrade, quiz pass/fail and navigation, both games, old saves, cosmetics, save deletion and autosave, and successful and failed Rebirth. Run `python -m unittest discover -s tests -v` from the repository root.
+The [original architecture](Initial%20Architecture%20Document.pdf) describes presentation, logic, model and persistence. This release keeps the Tkinter shell and team upgrade catalog, adds campaign logic independent of Tkinter, and routes campaign data through the existing local JSON save. Both compute providers run locally as game mechanics.

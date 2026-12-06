@@ -1,7 +1,11 @@
-"""Shared color palette for every page, so homework_empire_tkinter.py and the tab
-modules (games_tab.py, rebirth_tab.py, quiz_tab.py, cosmetics_tab.py) all read as
-one theme. Every page imports whichever of these it needs instead of hardcoding
-its own hex values, so changing a color here changes it everywhere at once."""
+"""Shared color palette for the Homework Game pages.
+
+Programmer: Sione Daniels (Tkinter baseline).
+Revisions: 2026-12-05, shared colors published with the Tkinter release.
+Preconditions: pages import the colors they display.
+Postconditions: import provides shared hexadecimal color values.
+Errors: import performs no file I/O or state changes.
+"""
 
 #Page backgrounds
 COLOR_BG = "#eef2f7"      # the window's base background, behind every page

@@ -1,4 +1,11 @@
-"""Regression checks using the real Tk widgets and an isolated save file."""
+"""Regression checks for Homework Game.
+
+Programmer: Han Zheng (release verification, with Codex assistance).
+Revision: 2026-12-05, added live Tk and campaign acceptance checks.
+Preconditions: Python with Tkinter and a desktop display.
+Postconditions: assertions cover release rules using isolated saves.
+Errors: assertions report behavior that differs from the release requirements.
+"""
 
 import json
 from pathlib import Path
@@ -13,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "homework_game"))
 import homework_empire_tkinter as game
 from cosmetics_tab import BALL_COST
 from games_tab import ROUNDS
+from campaign import CLOUD_COST, CLOUD_SECONDS, COMPUTE_GOAL, DEBT_TIME, LOCAL_COST, OFFLINE_CAP, RESEARCH
 
 
 class GameTests(unittest.TestCase):
@@ -254,3 +262,192 @@ class GameTests(unittest.TestCase):
             self.assertTrue(self.save_file.exists())
             self.app.confirm_delete_save()
             self.assertFalse(self.save_file.exists())
+
+    def test_debt_payoff_default_restart_and_saved_outcome(self):
+        app = self.app
+        app.start_play()
+        app.show_page("business")
+        app.campaign.debt_time = 90
+        app.campaign_tabs.update_business()
+        self.assertIn("before the deadline", app.campaign_tabs.debt_message["text"])
+        app.campaign.debt_time = DEBT_TIME
+        app.funds = 17
+        app.campaign_tabs.update_business()
+        app.campaign_tabs.pay25.invoke()
+        self.assertEqual((app.funds, app.campaign.debt), (0, 163))
+        app.funds = 200
+        app.campaign_tabs.update_business()
+        app.campaign_tabs.pay_all.invoke()
+        self.assertEqual((app.funds, app.campaign.debt), (37, 0))
+        self.assertIn("Debt Victory", app.campaign_tabs.debt_status["text"])
+        app.advance_online(DEBT_TIME + 2)
+        self.assertFalse(app.campaign.lost)
+        self.assertTrue(app.load_game())
+        self.assertTrue(app.campaign.debt_cleared)
+
+        app.campaign = game.Campaign(debt_time=2)
+        app.buy_item("flashcards")
+        before = app.funds
+        app.show_page("games")
+        app.games_tab.start("Number Sprint")
+        app.advance_online(100)
+        self.assertEqual(app.current_page, "business")
+        self.assertIsNone(app.games_tab.mode)
+        self.assertAlmostEqual(app.funds, before + .4)
+        app.advance_online(3600)
+        self.assertAlmostEqual(app.funds, before + .4)
+        self.assertTrue(app.load_game())
+        self.assertTrue(app.campaign.lost)
+        app.show_page("home")
+        self.assertEqual(app.current_page, "business")
+        with patch.object(game.messagebox, "askyesno", return_value=True):
+            app.campaign_tabs.restart.invoke()
+        self.assertEqual(app.current_page, "home")
+        self.assertEqual((app.funds, app.campaign.debt, app.campaign.debt_time), (0, 180, DEBT_TIME))
+        self.assertFalse(app.tree.owned["flashcards"])
+
+    def test_research_effects_provider_pricing_and_compute_expiry(self):
+        app = self.app
+        app.start_play()
+        app.show_page("research")
+        tab = app.campaign_tabs
+        self.root.update()
+        self.assertTrue(tab.finish.winfo_ismapped())
+        self.assertLessEqual(tab.finish.winfo_rooty() + tab.finish.winfo_height(),
+                             self.root.winfo_rooty() + self.root.winfo_height())
+        state = app.campaign
+        app.advance_online(8)
+        self.assertEqual(state.research, 0)
+        self.assertFalse(state.unlock("automation"))
+        app.funds = LOCAL_COST + CLOUD_COST
+        for producer in ("flashcards", "study_buddy", "secondhand_laptop"):
+            app.buy_item(producer)
+        app.advance_online(10)
+        self.type_answer(app.correct_answer)
+        self.assertEqual(state.research, 12)
+        state.research = sum(node[1] for node in RESEARCH.values())
+        app.campaign_tabs.update_research()
+        self.assertEqual(tab.node_buttons["hardware"]["state"], "disabled")
+        base_income = app.income_per_second
+        for key, button in tab.node_buttons.items():
+            button.invoke()
+            self.assertIn(key, state.nodes)
+        self.assertEqual(state.research, 0)
+        self.assertAlmostEqual(app.income_per_second, base_income * 1.25)
+        self.assertEqual(app.answer_value, 7.5)
+        self.assertEqual(state.research_rate(True), 2)
+        app.funds = LOCAL_COST + CLOUD_COST
+        tab.update_research()
+        tab.cloud.invoke()
+        self.assertEqual((app.funds, state.cloud_time), (LOCAL_COST, CLOUD_SECONDS))
+        self.assertFalse(state.can_buy_compute("cloud", app.funds))
+        state.cloud_time = 2
+        app.advance_online(10)
+        self.assertEqual((state.cloud_time, state.compute, state.research), (0, 9, 20))
+        tab.local.invoke()
+        self.assertTrue(state.local_cluster)
+        self.assertFalse(state.can_buy_compute("local", LOCAL_COST))
+        app.funds = CLOUD_COST
+        self.assertEqual(state.buy_compute("cloud", app.funds), CLOUD_COST)
+        app.advance_online(2)
+        self.assertEqual(state.compute, 33)
+        app.perform_save()
+        app.load_game()
+        state = app.campaign
+        self.assertEqual((state.local_cluster, state.cloud_time, state.compute), (True, 118, 33))
+        app.advance_online(100)
+        self.assertEqual(state.compute, COMPUTE_GOAL)
+        self.assertFalse(state.can_finish())
+
+    def test_seeded_events_choice_limits_and_migration(self):
+        app = self.app
+        app.start_play()
+        app.show_page("business")
+        app.campaign.event_time = 0
+        with patch("campaign.random.choice", return_value="outage") as choose:
+            app.advance_online(1)
+        self.assertNotIn("workshop", choose.call_args.args[0])
+        app.campaign_tabs.update_business()
+        self.assertEqual(app.campaign_tabs.event_buttons[0]["state"], "disabled")
+        app.campaign_tabs.resolve(0)
+        self.assertEqual(app.campaign.event, "outage")
+        app.advance_online(125)
+        self.assertEqual(app.campaign.event, "outage")
+        app.campaign_tabs.event_buttons[1].invoke()
+        self.assertEqual((app.reputation, app.campaign.event), (0, ""))
+        for key in ("fair", "workshop"):
+            app.campaign.event = key
+            app.perform_save()
+            self.assertTrue(app.load_game())
+            self.assertEqual(app.campaign.event, key)
+            app.campaign_tabs.update_business()
+            app.campaign_tabs.event_buttons[0].invoke()
+            self.assertEqual(app.campaign.event, "")
+        self.assertEqual((app.funds, app.campaign.research), (35, 15))
+        app.campaign_tabs.resolve(0)
+        self.assertEqual(app.funds, 35)
+
+    def test_offline_cap_clock_skew_duplicate_claim_and_write_failure(self):
+        app = self.app
+        now = time.time()
+        snapshot = {"funds": 10, "tree": {"owned": {"flashcards": 1}}, "saved_at": now - 7200,
+                    "campaign": {"debt": 100, "debt_time": 50, "research": 22, "event_time": 15}}
+        self.save_file.write_text(json.dumps(snapshot), encoding="utf-8")
+        original = self.save_file.read_bytes()
+        with patch.object(Path, "replace", side_effect=OSError("save denied")):
+            self.assertTrue(app.load_game())
+        self.assertEqual((app.funds, app.offline_earnings), (10, 0))
+        self.assertEqual(self.save_file.read_bytes(), original)
+        with patch.object(game.time, "time", return_value=now):
+            self.assertTrue(app.load_game())
+            self.assertEqual(app.offline_earnings, OFFLINE_CAP * .2)
+            self.assertEqual(app.funds, 190)
+            self.assertEqual((app.campaign.debt_time, app.campaign.research, app.campaign.event_time), (50, 22, 15))
+            app.load_game()
+        self.assertEqual((app.funds, app.offline_earnings), (190, 0))
+        snapshot["saved_at"] = now + 3600
+        self.save_file.write_text(json.dumps(snapshot), encoding="utf-8")
+        app.load_game()
+        self.assertEqual((app.funds, app.offline_earnings), (10, 0))
+
+    def test_fresh_runs_reach_singularity_through_local_and_cloud(self):
+        app = self.app
+        app.start_play()
+        for source, research in (("cloud", "cloud"), ("local", "hardware")):
+            with self.subTest(source=source):
+                app.funds = app.reputation = 0
+                app.campaign = game.Campaign()
+                app.tree.restore_state(None)
+                app.tree.apply_stats(app)
+                state = app.campaign
+                # Earn all funds and RP through the normal game actions. Advance only the clock.
+                purchases = ("flashcards", "sharper_pencil", "study_buddy", "highlighters",
+                             "secondhand_laptop", "flashcards_tier1", "flashcards_tier2",
+                             "speed_reading", "hired_tutor")
+                for elapsed in range(4, 601, 4):
+                    self.type_answer(app.correct_answer)
+                    if not state.debt_cleared and app.funds >= state.debt and app.tree.owned["sharper_pencil"]:
+                        app.campaign_tabs.repay(state.debt)
+                    for key in purchases:
+                        if app.tree.check_purchase(key, app)[0]:
+                            app.buy_item(key)
+                            break
+                    for key in ("methods", "automation", research, "models"):
+                        if state.can_research(key):
+                            app.campaign_tabs.unlock(key)
+                    if state.compute < COMPUTE_GOAL and state.can_buy_compute(source, app.funds):
+                        app.campaign_tabs.buy_compute(source)
+                    if state.event:
+                        app.campaign_tabs.resolve(1)
+                    app.advance_online(4)
+                    if state.can_finish():
+                        break
+                self.assertTrue(state.can_finish(), (source, elapsed, app.funds, state.to_dict()))
+                app.show_page("research")
+                with patch.object(Path, "replace", side_effect=OSError("save denied")):
+                    app.campaign_tabs.finish.invoke()
+                self.assertTrue(state.can_finish())
+                app.campaign_tabs.finish.invoke()
+                self.assertEqual(state.ending, "singularity")
+                self.assertTrue(app.load_game())
+                self.assertEqual(app.campaign.ending, "singularity")

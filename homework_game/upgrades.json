@@ -45,21 +45,21 @@
       "name": "Study Buddy",
       "description": "A classmate who splits the workload.",
       "base_cost": 80,
-      "produces": {"income_per_second": 2},
+      "produces": {"income_per_second": 4},
       "requires": {"owned": {"flashcards": 1}}
     },
     "secondhand_laptop": {
       "name": "Secondhand Laptop",
       "description": "Slow, but it types faster than you.",
       "base_cost": 650,
-      "produces": {"income_per_second": 12},
+      "produces": {"income_per_second": 22},
       "requires": {"owned": {"study_buddy": 1}}
     },
     "hired_tutor": {
       "name": "Hired Tutor",
       "description": "Professional help. Clients only trust you with 10 reputation.",
       "base_cost": 4500,
-      "produces": {"income_per_second": 65},
+      "produces": {"income_per_second": 110},
       "requires": {"owned": {"secondhand_laptop": 1}, "stats": {"reputation": 10}}
     },
     "homework_website": {
@@ -96,7 +96,7 @@
     "highlighters": {
       "name": "Highlighters",
       "description": "Correct answers are worth 3x as much.",
-      "cost": 450,
+      "cost": 350,
       "requires": {"owned": {"flashcards": 1}},
       "effects": [{"stat": "answer_value", "op": "mult", "value": 3}]
     },
